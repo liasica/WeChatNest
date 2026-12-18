@@ -134,8 +134,29 @@ enum Installer {
             UserDefaults.standard.removeObject(forKey: "removed.\(name)")
             // 交换后旧应用随临时目录一起清理，沙盒独立于应用包
             let registration = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-            _ = try? run(registration, ["-f", target.path])
+            if (try? run(registration, ["-f", target.path])) != nil {
+                refreshNotificationIcon(for: bundle)
+            }
         }
+    }
+
+    // 通知中心按应用标识缓存各尺寸图标，`IconServices` 不可用时沿用常规注册
+    private static func refreshNotificationIcon(for bundle: String) {
+        guard let services = dlopen("/System/Library/PrivateFrameworks/IconServices.framework/IconServices", RTLD_LAZY) else { return }
+        defer { dlclose(services) }
+        let initialize = NSSelectorFromString("initWithBundleIdentifier:")
+        let prepare = NSSelectorFromString("prepareImagesForDescriptors:")
+        let descriptors = NSSelectorFromString("icnsImageDescriptors")
+        guard let iconType = NSClassFromString("ISBundleIdentifierIcon") as? NSObject.Type,
+              iconType.instancesRespond(to: initialize), iconType.instancesRespond(to: prepare),
+              let descriptorType = NSClassFromString("ISImageDescriptor") as? NSObject.Type,
+              descriptorType.responds(to: descriptors),
+              descriptorType.instancesRespond(to: NSSelectorFromString("setIgnoreCache:")),
+              let sizes = descriptorType.perform(descriptors)?.takeUnretainedValue() as? [NSObject],
+              let allocated = iconType.perform(NSSelectorFromString("alloc"))?.takeUnretainedValue() as? NSObject,
+              let icon = allocated.perform(initialize, with: bundle)?.takeRetainedValue() as? NSObject else { return }
+        for size in sizes { size.setValue(true, forKey: "ignoreCache") }
+        icon.perform(prepare, with: sizes)
     }
 
     private static func configure(_ app: URL, name: String, bundle: String, rights: URL) throws {
