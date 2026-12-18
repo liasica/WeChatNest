@@ -4,18 +4,25 @@ cd "$(dirname "$0")/.."
 temp=$(mktemp -d)
 trap 'rm -r "$temp"' EXIT
 icon() {
-  local src="$1" dest="$2" size scale name
+  local src="$1" dest="$2" size scale name side file
   mkdir -p "$temp/App.iconset"
   for size in 16 32 128 256 512; do
     for scale in 1 2; do
       name="icon_${size}x${size}"
       if [ "$scale" = 2 ]; then name="${name}@2x"; fi
-      rsvg-convert -w "$((size * scale))" -h "$((size * scale))" -o "$temp/App.iconset/$name.png" "$src"
+      side=$((size * scale))
+      file="$temp/App.iconset/$name.png"
+      if [[ "$src" == *.png ]]; then
+        # 让管理应用的绿色底板占画布宽度的 80%
+        magick "$src" -bordercolor none -border '0.6%' -filter Lanczos -resize "${side}x${side}" -strip "$file"
+      else
+        rsvg-convert -w "$side" -h "$side" -o "$file" "$src"
+      fi
     done
   done
   iconutil -c icns -o "$dest" "$temp/App.iconset"
 }
-icon Artwork/main.svg Assets/main.icns
+icon Artwork/main.png Assets/main.icns
 for theme in Artwork/*/; do
   output="Assets/icons/$(basename "$theme")"
   mkdir -p "$output"
