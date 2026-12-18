@@ -1,8 +1,8 @@
-# wxnest · 微信分身
+# WeChatNest · 微信分身
 
 在 macOS 上创建和管理多个微信应用。每个分身有独立的应用标识、账号容器、Dock 图标、菜单栏图标和聊天记录目录。
 
-[下载最新版本](https://github.com/liasica/wxnest/releases/latest) · [查看构建记录](https://github.com/liasica/wxnest/actions/workflows/release.yml) · [反馈问题](https://github.com/liasica/wxnest/issues)
+[下载最新版本](https://github.com/liasica/WeChatNest/releases/latest) · [查看构建记录](https://github.com/liasica/WeChatNest/actions/workflows/release.yml) · [反馈问题](https://github.com/liasica/WeChatNest/issues)
 
 ![微信分身管理窗口](docs/manager.png)
 
@@ -11,7 +11,7 @@
 需要 macOS 14 或以上版本、Apple Silicon 或 Intel 处理器，以及「应用程序」文件夹的写入权限。已在 Apple Silicon 上使用微信 4.2.1（270691）验证。
 
 1. 将官方微信安装到 `/Applications/WeChat.app`，先确认主微信可以正常使用。
-2. 从 [Releases](https://github.com/liasica/wxnest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c wxnest_1.0.2.zip.sha256`，文件名以实际版本为准。
+2. 从 [Releases](https://github.com/liasica/WeChatNest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c WeChatNest_1.0.3.zip.sha256`，文件名以实际下载的校验文件为准。
 3. 解压后把「微信分身」拖到「应用程序」文件夹，再打开它。发布包采用本地签名，未经 Apple 公证。若系统阻止打开，可按下文从源码构建。
 
 ## 新建分身
@@ -72,6 +72,8 @@ scripts/build.sh
 通用应用位于 `.build/微信分身.app`。预生成图标已随源码提供。修改管理应用图标 `Artwork/main.png` 或分身图标的 SVG 后，安装 `librsvg` 和 `imagemagick`，运行 `scripts/icons.sh` 再构建。
 
 推送符合 `v主版本.次版本.修订号` 格式的标签时，[GitHub Actions](.github/workflows/release.yml) 在 macOS 上编译两种架构，验证签名和内置图标，发布 ZIP 与 SHA-256 校验文件。
+
+Release 标题使用完整标签，如 `v1.0.3`。对应的附件为 `WeChatNest_1.0.3.zip` 和 `WeChatNest_1.0.3.zip.sha256`。
 
 ## 许可
 
