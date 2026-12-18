@@ -13,8 +13,8 @@ icon() {
       side=$((size * scale))
       file="$temp/App.iconset/$name.png"
       if [[ "$src" == *.png ]]; then
-        # 让管理应用的绿色底板占画布宽度的 80%
-        magick "$src" -bordercolor none -border '0.6%' -filter Lanczos -resize "${side}x${side}" -strip "$file"
+        # 让管理应用的蓝绿色底板占画布宽度的 80%
+        magick "$src" -bordercolor none -border '1.1%' -filter Lanczos -resize "${side}x${side}" -strip "$file"
       else
         rsvg-convert -w "$side" -h "$side" -o "$file" "$src"
       fi

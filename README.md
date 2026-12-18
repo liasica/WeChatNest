@@ -11,7 +11,7 @@
 需要 macOS 14 或以上版本、Apple Silicon 或 Intel 处理器，以及「应用程序」文件夹的写入权限。已在 Apple Silicon 上使用微信 4.2.1（270691）验证。
 
 1. 将官方微信安装到 `/Applications/WeChat.app`，先确认主微信可以正常使用。
-2. 从 [Releases](https://github.com/liasica/wxnest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c wxnest_1.0.1.zip.sha256`，文件名以实际版本为准。
+2. 从 [Releases](https://github.com/liasica/wxnest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c wxnest_1.0.2.zip.sha256`，文件名以实际版本为准。
 3. 解压后把「微信分身」拖到「应用程序」文件夹，再打开它。发布包采用本地签名，未经 Apple 公证。若系统阻止打开，可按下文从源码构建。
 
 ## 新建分身
