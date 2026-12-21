@@ -11,12 +11,14 @@
 需要 macOS 14 或以上版本、Apple Silicon 或 Intel 处理器，以及「应用程序」文件夹的写入权限。已在 Apple Silicon 上使用微信 4.2.1（270691）验证。
 
 1. 将官方微信安装到 `/Applications/WeChat.app`，先确认主微信可以正常使用。
-2. 从 [Releases](https://github.com/liasica/WeChatNest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c WeChatNest_1.0.6.zip.sha256`，文件名以实际下载的校验文件为准。
+2. 从 [Releases](https://github.com/liasica/WeChatNest/releases/latest) 下载 ZIP 和同名的 `.sha256` 文件。在下载目录执行 `shasum -a 256 -c WeChatNest_1.0.7.zip.sha256`，文件名以实际下载的校验文件为准。
 3. 解压后把「微信分身」拖到「应用程序」文件夹，再打开它。发布包采用本地签名，未经 Apple 公证。若系统阻止打开，可按下文从源码构建。
 
 ## 更新管理器
 
 「微信分身」启动时自动检查 GitHub Releases 上的最新正式版，持续在前台运行时每 6 小时检查一次。也可以在菜单栏选择「微信分身」→「检查微信分身更新…」。
+
+选择「微信分身」→「更新日志」可从 GitHub 加载当前及历史正式版的中文更新内容。日志按版本从新到旧排列，点击发布日期旁的箭头可打开对应的发布页。
 
 发现新版时，弹窗显示当前版本、新版本和中文更新日志。可滚动阅读更新内容，或点击「查看发布页」打开对应版本的 GitHub Release。
 
@@ -81,7 +83,7 @@ scripts/build.sh
 
 将 `Resources/Info.plist` 中的 `CFBundleShortVersionString` 更新为新版本号并推送到 `master` 后，[GitHub Actions](.github/workflows/release.yml) 自动创建对应的版本标签并发布。也可以直接推送 `v主版本.次版本.修订号` 格式的标签。已发布的版本会跳过构建。
 
-工作流在 macOS 上编译两种架构，验证签名和内置图标后发布 ZIP 与 SHA-256 校验文件。Release 标题只使用版本标签，如 `v1.0.6`。对应的附件为 `WeChatNest_1.0.6.zip` 和 `WeChatNest_1.0.6.zip.sha256`。
+工作流在 macOS 上编译两种架构，验证签名和内置图标后发布 ZIP 与 SHA-256 校验文件。Release 标题只使用版本标签，如 `v1.0.7`。对应的附件为 `WeChatNest_1.0.7.zip` 和 `WeChatNest_1.0.7.zip.sha256`。
 
 [发布脚本](scripts/release-notes.py) 从上一正式版以来的中文提交标题自动生成更新日志。`feat`、`fix`、`perf` 分别归入「新功能」「问题修复」「性能优化」，其他有效标题归入「其他改进」。合并提交、重复标题及 `build`、`chore`、`ci`、`docs`、`style`、`test` 类型的提交不列入摘要。发布页附有完整变更链接。
 

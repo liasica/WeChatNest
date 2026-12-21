@@ -212,34 +212,50 @@ private struct Sidebar: View {
 private struct Detail: View {
     @ObservedObject var manager: Manager
     let clone: Clone
+    @State private var renaming = false
     @FocusState private var editingName: Bool
     private var valid: Bool { AppName.validDisplay(manager.display.trimmingCharacters(in: .whitespacesAndNewlines)) }
     private var outdated: Bool { manager.primary.map { $0 > clone.version } ?? false }
+
+    @ViewBuilder private var name: some View {
+        if renaming {
+            TextField("中文名", text: $manager.display)
+                .font(.title2.bold()).textFieldStyle(.plain).accessibilityLabel("中文名")
+                .focused($editingName)
+                .onAppear { DispatchQueue.main.async { editingName = true } }
+                .onSubmit { renaming = false }
+                .onChange(of: editingName) { _, focused in if !focused { renaming = false } }
+        } else {
+            Button { renaming = true } label: {
+                HStack(spacing: 5) {
+                    Text(manager.display.isEmpty ? "中文名" : manager.display)
+                        .font(.title2.bold()).lineLimit(1).truncationMode(.tail)
+                    Image(systemName: "pencil").foregroundStyle(.secondary).offset(y: -1)
+                }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("编辑中文名").accessibilityValue(manager.display)
+            .help(manager.display.isEmpty ? "编辑中文名" : manager.display)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 IconPreview(bytes: manager.draft.dock, kind: .dock, size: 65)
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        TextField("中文名", text: $manager.display).textFieldStyle(.plain)
-                            .font(.title2.bold()).accessibilityLabel("中文名").focused($editingName)
-                            .frame(width: editingName ? 195 : min(195, max(48, (manager.display as NSString).size(withAttributes: [.font: NSFont.boldSystemFont(ofSize: 17)]).width + 8))).onSubmit { editingName = false }
-                        Button { editingName = true } label: { Image(systemName: "pencil") }
-                            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("编辑中文名").help("编辑中文名")
-                        Spacer(minLength: 0)
-                        Text(manager.isRunning ? "运行中" : "未运行")
-                            .font(.caption.weight(.medium)).foregroundStyle(manager.isRunning ? Color.leaf : Color.secondary)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background((manager.isRunning ? Color.leaf : Color.secondary).opacity(0.1), in: Capsule())
-                    }
+                    name
                     Text(clone.bundleID).font(.callout.monospaced()).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help("英文名和包名在创建后固定")
                     HStack(spacing: 6) {
                         Text(clone.version.label)
                         if outdated { Text("等待更新").foregroundStyle(.orange) }
                     }.font(.caption).foregroundStyle(.secondary)
-                }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Text(manager.isRunning ? "运行中" : "未运行")
+                    .font(.caption.weight(.medium)).foregroundStyle(manager.isRunning ? Color.leaf : Color.secondary)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background((manager.isRunning ? Color.leaf : Color.secondary).opacity(0.1), in: Capsule())
+                    .fixedSize()
                 Button(manager.isRunning ? "显示窗口" : "打开分身") { manager.open(clone.url) }
                     .controlSize(.large).disabled(manager.storageChanged)
                 Menu {
