@@ -12,6 +12,20 @@ enum Installer {
     private static let preserve = "--preserve-metadata=identifier,entitlements,flags,runtime"
     private static let requirement = "anchor apple generic and identifier \"\(officialID)\" and certificate leaf[subject.OU] = \"\(team)\""
 
+    // 分身禁用安装服务，`Sparkle` 仅可通过独立的 `Downloader.xpc` 下载，微信未附带该服务
+    private static let updatePolicy = [
+        "SUEnableAutomaticChecks": false,
+        "SUAutomaticallyUpdate": false,
+        "SUAllowsAutomaticUpdates": false,
+        "SUEnableInstallerLauncherService": false,
+        "SUEnableDownloaderService": true
+    ]
+
+    static func hasUpdatePolicy(_ app: URL) throws -> Bool {
+        let info = try plist(app.appendingPathComponent("Contents/Info.plist"))
+        return updatePolicy.allSatisfy { info[$0.key] as? Bool == $0.value }
+    }
+
     static func exclusive<T>(_ work: () throws -> T) throws -> T {
         let root = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("wxnest")
@@ -86,8 +100,9 @@ enum Installer {
             } else {
                 try run(sign, ["--verify", "--strict", "--deep", "-R=" + requirement, staged.path])
                 guard try Version(staged, expected: officialID) == version else { throw Problem("主微信版本发生变化，请重试。") }
-                try configure(staged, name: name, bundle: bundle, rights: rights)
+                try prepareRights(staged, bundle: bundle, rights: rights)
             }
+            try configure(staged, name: name, bundle: bundle)
             try localize(staged, chinese: display, english: name)
             if existingIconsOnly {
                 let current = try run(sign, ["-d", "--entitlements", "-", "--xml", staged.path], stdoutOnly: true)
@@ -106,6 +121,7 @@ enum Installer {
             try run(sign, ["--force", "--sign", "-", "-i", bundle, "--options", "runtime", "--entitlements", rights.path, staged.path])
             try run(sign, ["--verify", "--strict", "--deep", "-R=identifier \"\(bundle)\"", staged.path])
             try verifyRights(staged, bundle: bundle, storage: storage)
+            guard try hasUpdatePolicy(staged) else { throw Problem("分身自动更新设置校验失败") }
             guard try Version(staged, expected: bundle) == version,
                   try StatusResource(staged).image() == icons.menu,
                   let image = NSImage(data: icons.dock),
@@ -159,17 +175,22 @@ enum Installer {
         icon.perform(prepare, with: sizes)
     }
 
-    private static func configure(_ app: URL, name: String, bundle: String, rights: URL) throws {
+    private static func prepareRights(_ app: URL, bundle: String, rights: URL) throws {
         let xml = try run(sign, ["-d", "--entitlements", "-", "--xml", app.path], stdoutOnly: true)
             .replacingOccurrences(of: "\(team).\(officialID)", with: "\(team).\(bundle)")
             .replacingOccurrences(of: "\(officialID)-spk", with: "\(bundle)-spk")
         try Data(xml.utf8).write(to: rights)
+    }
+
+    private static func configure(_ app: URL, name: String, bundle: String) throws {
         let infoURL = app.appendingPathComponent("Contents/Info.plist")
         var info = try plist(infoURL)
         info["CFBundleIdentifier"] = bundle
         info["CFBundleName"] = name
         info["CFBundleDisplayName"] = name
-        info["SUEnableAutomaticChecks"] = false
+        info["CFBundleIconFile"] = "WeChatXIcon.icns"
+        info.removeValue(forKey: "CFBundleIconName")
+        for (key, value) in updatePolicy { info[key] = value }
         try save(info, to: infoURL)
     }
 
@@ -203,11 +224,6 @@ enum Installer {
             try files.removeItem(at: oldIcon)
             try run("/usr/bin/xattr", ["-d", "com.apple.FinderInfo", app.path])
         }
-        let infoURL = app.appendingPathComponent("Contents/Info.plist")
-        var info = try plist(infoURL)
-        info["CFBundleIconFile"] = "WeChatXIcon.icns"
-        info.removeValue(forKey: "CFBundleIconName")
-        try save(info, to: infoURL)
         let resources = app.appendingPathComponent("Contents/Resources")
         let resource = try StatusResource(app)
         try resource.install(icons.menu, in: app)

@@ -18,12 +18,13 @@ enum Sync {
         let clones = Clone.all()
         do {
             let primary = try Version.primary()
-            for clone in clones where clone.version < primary {
-                if clone.process != nil {
-                    waiting.append(clone.id)
-                    continue
-                }
+            for clone in clones where clone.version <= primary {
                 do {
+                    if clone.version == primary, try Installer.hasUpdatePolicy(clone.url) { continue }
+                    if clone.process != nil {
+                        waiting.append(clone.id)
+                        continue
+                    }
                     try Installer.install(clone.id, mode: .rebuild(clone), icons: clone.icons(), progress: progress)
                     changed += 1
                 } catch {
