@@ -31,6 +31,14 @@ final class Manager: ObservableObject {
     @Published var result = Sync.store.string(forKey: "result") ?? ""
     @Published var failed = Sync.store.bool(forKey: "failed")
     @Published var showResult = false
+    @Published var appUpdate: AppUpdate?
+    @Published var showCurrentVersion = false
+    @Published private(set) var checkingApp = false
+    private var nextAppCheck = Date.distantPast
+    var canUpdateApp: Bool {
+        busy == nil && !adding && !changed && pending == nil && error == nil && !showResult
+            && appUpdate == nil && !showCurrentVersion
+    }
     var current: Clone? { clones.first { $0.id == selected } }
     var isRunning: Bool { selected.map(active.contains) ?? false }
     var changed: Bool { current != nil && (saved != draft || current?.display != display || storageChanged) }
@@ -118,6 +126,49 @@ final class Manager: ObservableObject {
         perform("正在检查分身版本", { progress in
             Sync.check(progress: progress)
         }, completion: { self.showResult = true })
+    }
+
+    func checkAppUpdate(manual: Bool = false) {
+        guard !checkingApp, canUpdateApp else { return }
+        let now = Date()
+        guard manual || (NSApp.isActive && now >= nextAppCheck) else { return }
+        checkingApp = true
+        if manual { busy = "正在检查微信分身更新" }
+        Task {
+            defer { checkingApp = false }
+            do {
+                let update = try await AppUpdate.latest()
+                if manual { busy = nil }
+                guard canUpdateApp, manual || NSApp.isActive else { return }
+                nextAppCheck = now.addingTimeInterval(6 * 3600)
+                if let update {
+                    if manual || !update.deferred { appUpdate = update }
+                } else if manual {
+                    showCurrentVersion = true
+                }
+            } catch {
+                nextAppCheck = now.addingTimeInterval(15 * 60)
+                if manual {
+                    busy = nil
+                    self.error = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    func installAppUpdate(_ update: AppUpdate) {
+        guard busy == nil, !adding, !changed else { return }
+        busy = "正在下载微信分身 \(update.version)"
+        Task {
+            do {
+                try await update.install { self.busy = $0 }
+                busy = nil
+                NSApp.terminate(nil)
+            } catch {
+                busy = nil
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     func create(_ names: [AppName], theme: Theme, parent: URL?, launch: Bool) {

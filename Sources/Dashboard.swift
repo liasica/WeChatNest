@@ -51,6 +51,16 @@ struct Dashboard: View {
         .alert(manager.failed ? "同步未完成" : "检查结果", isPresented: $manager.showResult) {
             Button("好") {}
         } message: { Text(manager.result) }
+        .alert("更新微信分身？", isPresented: Binding(get: { manager.appUpdate != nil }, set: { if !$0 { manager.appUpdate = nil } }),
+               presenting: manager.appUpdate) { update in
+            Button("立即更新") { manager.installAppUpdate(update) }
+            Button("稍后", role: .cancel) { update.remindLater() }
+        } message: { update in
+            Text("当前版本为 \(AppUpdate.current)。将从 GitHub 下载并安装 \(update.version)，完成后自动重新打开「微信分身」。")
+        }
+        .alert("微信分身已是最新版本", isPresented: $manager.showCurrentVersion) {
+            Button("好") {}
+        } message: { Text("当前版本为 \(AppUpdate.current)。") }
     }
 
     private func explanation(_ action: Action) -> String {
@@ -149,7 +159,7 @@ private struct Sidebar: View {
                         }.buttonStyle(.plain).help(manager.result)
                     }
                     Spacer()
-                    Button("检查更新") { manager.check() }.controlSize(.small)
+                    Button("检查分身更新") { manager.check() }.controlSize(.small)
                         .disabled(manager.primary == nil || manager.changed)
                 }
             }.padding(.horizontal, 6)

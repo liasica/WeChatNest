@@ -57,9 +57,16 @@ struct NestApp: App {
                 .frame(minWidth: 840, minHeight: 590)
                 .tint(.leaf)
                 .interactiveDismissDisabled(manager.busy != nil)
-                .onAppear { manager.refresh() }
+                .onAppear {
+                    manager.refresh()
+                    manager.checkAppUpdate()
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     if manager.busy == nil { manager.refresh() }
+                    manager.checkAppUpdate()
+                }
+                .onReceive(Timer.publish(every: 15 * 60, on: .main, in: .common).autoconnect()) { _ in
+                    manager.checkAppUpdate()
                 }
                 .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)
                     .merge(with: NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification))) { note in
@@ -70,6 +77,11 @@ struct NestApp: App {
         .defaultSize(width: 884, height: 625)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(manager.checkingApp ? "正在检查更新…" : "检查微信分身更新…") {
+                    manager.checkAppUpdate(manual: true)
+                }.disabled(manager.checkingApp || !manager.canUpdateApp)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("新建分身…") { manager.adding = true }.keyboardShortcut("n")
                     .disabled(manager.busy != nil || manager.adding || manager.changed || manager.primary == nil)
