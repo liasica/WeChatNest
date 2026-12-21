@@ -81,10 +81,12 @@ struct NestApp: App {
                 Button(manager.checkingApp ? "正在检查更新…" : "检查微信分身更新…") {
                     manager.checkAppUpdate(manual: true)
                 }.disabled(manager.checkingApp || !manager.canUpdateApp)
+                Button("更新日志") { manager.showChangelog = true }
+                    .disabled(manager.busy != nil || manager.adding || manager.appUpdate != nil || manager.showChangelog)
             }
             CommandGroup(replacing: .newItem) {
                 Button("新建分身…") { manager.adding = true }.keyboardShortcut("n")
-                    .disabled(manager.busy != nil || manager.adding || manager.changed || manager.primary == nil)
+                    .disabled(manager.busy != nil || manager.adding || manager.showChangelog || manager.changed || manager.primary == nil)
                 Button("刷新列表") { manager.refresh() }.keyboardShortcut("r")
                     .disabled(manager.busy != nil || manager.adding)
             }

@@ -33,11 +33,12 @@ final class Manager: ObservableObject {
     @Published var showResult = false
     @Published var appUpdate: AppUpdate?
     @Published var showCurrentVersion = false
+    @Published var showChangelog = false
     @Published private(set) var checkingApp = false
     private var nextAppCheck = Date.distantPast
     var canUpdateApp: Bool {
         busy == nil && !adding && !changed && pending == nil && error == nil && !showResult
-            && appUpdate == nil && !showCurrentVersion
+            && appUpdate == nil && !showCurrentVersion && !showChangelog
     }
     var current: Clone? { clones.first { $0.id == selected } }
     var isRunning: Bool { selected.map(active.contains) ?? false }

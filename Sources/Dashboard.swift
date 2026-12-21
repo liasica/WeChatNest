@@ -54,6 +54,7 @@ struct Dashboard: View {
         .sheet(item: $manager.appUpdate) { update in
             UpdatePrompt(update: update) { manager.installAppUpdate(update) }
         }
+        .sheet(isPresented: $manager.showChangelog) { Changelog() }
         .alert("微信分身已是最新版本", isPresented: $manager.showCurrentVersion) {
             Button("好") {}
         } message: { Text("当前版本为 \(AppUpdate.current)。") }
@@ -95,12 +96,12 @@ private struct UpdatePrompt: View {
             }
             Divider()
             ViewThatFits(in: .vertical) {
-                notes.fixedSize(horizontal: false, vertical: true)
-                ScrollView { notes.padding(.trailing, 12) }
+                ReleaseNotes(lines: update.release.notes).fixedSize(horizontal: false, vertical: true)
+                ScrollView { ReleaseNotes(lines: update.release.notes).padding(.trailing, 12) }
             }.frame(maxHeight: 240)
             Divider()
             HStack {
-                Link("查看发布页", destination: update.releaseURL)
+                Link("查看发布页", destination: update.release.url)
                 Spacer()
                 Button("稍后") {
                     update.remindLater()
@@ -114,27 +115,6 @@ private struct UpdatePrompt: View {
         }
         .padding(24).frame(width: 460).tint(.leaf)
         .interactiveDismissDisabled()
-    }
-
-    private var notes: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if update.notes.isEmpty {
-                Text("此版本未提供更新说明。").foregroundStyle(.secondary)
-            }
-            ForEach(update.notes.indices, id: \.self) { index in
-                let line = update.notes[index]
-                if line.hasPrefix("### ") {
-                    Text(line.dropFirst(4)).font(.headline).padding(.top, index == 0 ? 0 : 6)
-                } else if line.hasPrefix("- ") {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•").foregroundStyle(Color.leaf)
-                        Text(line.dropFirst(2))
-                    }
-                } else {
-                    Text(verbatim: line)
-                }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
     }
 }
 

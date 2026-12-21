@@ -1,7 +1,7 @@
 import Foundation
 
 struct AppUpdate: Identifiable {
-    private struct Release: Decodable {
+    struct Release: Decodable, Identifiable {
         struct Asset: Decodable {
             let name: String
             let size: Int
@@ -10,18 +10,25 @@ struct AppUpdate: Identifiable {
 
         let tagName: String
         let body: String?
+        let publishedAt: Date?
         let draft: Bool
         let prerelease: Bool
         let assets: [Asset]
+        var id: String { tagName }
+        var version: String { String(tagName.dropFirst()) }
+        var notes: [String] { AppUpdate.releaseNotes(body) }
+        var url: URL { URL(string: "https://github.com/\(repository)/releases/tag/\(tagName)")! }
+        var stable: Bool {
+            !draft && !prerelease && tagName.wholeMatch(of: #/v[0-9]+\.[0-9]+\.[0-9]+/#) != nil
+        }
     }
 
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     private static let identifier = "com.liasica.wxnest"
     private static let repository = "liasica/WeChatNest"
-    let version: String
-    let notes: [String]
+    let release: Release
+    var version: String { release.version }
     var id: String { version }
-    var releaseURL: URL { URL(string: "https://github.com/\(Self.repository)/releases/tag/v\(version)")! }
     private let archive: URL
     private let size: Int
     private let digest: String
@@ -35,9 +42,9 @@ struct AppUpdate: Identifiable {
         UserDefaults.standard.set(Date().addingTimeInterval(24 * 3600), forKey: reminderKey)
     }
 
-    static func latest() async throws -> AppUpdate? {
-        let url = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+    private static func fetch<T: Decodable>(_ path: String, cache: URLRequest.CachePolicy = .useProtocolCachePolicy) async throws -> T {
+        let url = URL(string: "https://api.github.com/repos/\(repository)/releases\(path)")!
+        var request = URLRequest(url: url, cachePolicy: cache, timeoutInterval: 15)
         request.setValue("WeChatNest/\(current)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -46,13 +53,31 @@ struct AppUpdate: Identifiable {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let release = try? decoder.decode(Release.self, from: data),
-              !release.draft, !release.prerelease,
-              release.tagName.wholeMatch(of: #/v[0-9]+\.[0-9]+\.[0-9]+/#) != nil,
-              current.wholeMatch(of: #/[0-9]+\.[0-9]+\.[0-9]+/#) != nil else {
+        decoder.dateDecodingStrategy = .iso8601
+        guard let result = try? decoder.decode(T.self, from: data) else {
+            throw Problem("无法读取 GitHub 发布信息。")
+        }
+        return result
+    }
+
+    static func history() async throws -> [Release] {
+        var releases = [Release]()
+        var page = 1
+        while true {
+            let batch: [Release] = try await fetch("?per_page=100&page=\(page)")
+            releases += batch.filter { $0.stable && $0.version.compare(current, options: .numeric) != .orderedDescending }
+            if batch.count < 100 { break }
+            page += 1
+        }
+        return releases.sorted { $0.version.compare($1.version, options: .numeric) == .orderedDescending }
+    }
+
+    static func latest() async throws -> AppUpdate? {
+        let release: Release = try await fetch("/latest", cache: .reloadIgnoringLocalCacheData)
+        guard release.stable, current.wholeMatch(of: #/[0-9]+\.[0-9]+\.[0-9]+/#) != nil else {
             throw Problem("无法识别微信分身的版本信息。")
         }
-        let version = String(release.tagName.dropFirst())
+        let version = release.version
         guard version.compare(current, options: .numeric) == .orderedDescending else { return nil }
         let name = "WeChatNest_\(version).zip"
         guard let asset = release.assets.first(where: { $0.name == name }),
@@ -61,7 +86,7 @@ struct AppUpdate: Identifiable {
             throw Problem("微信分身 \(version) 缺少安装包或 SHA-256 校验值。")
         }
         let archive = URL(string: "https://github.com/\(repository)/releases/download/\(release.tagName)/\(name)")!
-        return AppUpdate(version: version, notes: releaseNotes(release.body), archive: archive, size: asset.size, digest: digest)
+        return AppUpdate(release: release, archive: archive, size: asset.size, digest: digest)
     }
 
     private static func releaseNotes(_ body: String?) -> [String] {
