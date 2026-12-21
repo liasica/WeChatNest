@@ -1,6 +1,6 @@
 import Foundation
 
-struct AppUpdate {
+struct AppUpdate: Identifiable {
     private struct Release: Decodable {
         struct Asset: Decodable {
             let name: String
@@ -9,6 +9,7 @@ struct AppUpdate {
         }
 
         let tagName: String
+        let body: String?
         let draft: Bool
         let prerelease: Bool
         let assets: [Asset]
@@ -18,6 +19,9 @@ struct AppUpdate {
     private static let identifier = "com.liasica.wxnest"
     private static let repository = "liasica/WeChatNest"
     let version: String
+    let notes: [String]
+    var id: String { version }
+    var releaseURL: URL { URL(string: "https://github.com/\(Self.repository)/releases/tag/v\(version)")! }
     private let archive: URL
     private let size: Int
     private let digest: String
@@ -57,7 +61,16 @@ struct AppUpdate {
             throw Problem("微信分身 \(version) 缺少安装包或 SHA-256 校验值。")
         }
         let archive = URL(string: "https://github.com/\(repository)/releases/download/\(release.tagName)/\(name)")!
-        return AppUpdate(version: version, archive: archive, size: asset.size, digest: digest)
+        return AppUpdate(version: version, notes: releaseNotes(release.body), archive: archive, size: asset.size, digest: digest)
+    }
+
+    private static func releaseNotes(_ body: String?) -> [String] {
+        let lines = (body ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        let start = lines.firstIndex(of: "## 更新内容").map { $0 + 1 } ?? 0
+        return lines.dropFirst(start)
+            .prefix { $0 != "## 安装说明" && !$0.hasPrefix("**Full Changelog**") }
+            .filter { !$0.isEmpty && !$0.hasPrefix("适用于 macOS ") }
+            .map { $0.replacingOccurrences(of: "`", with: "") }
     }
 
     func install(progress: @MainActor (String) -> Void) async throws {

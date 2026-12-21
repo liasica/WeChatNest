@@ -51,12 +51,8 @@ struct Dashboard: View {
         .alert(manager.failed ? "同步未完成" : "检查结果", isPresented: $manager.showResult) {
             Button("好") {}
         } message: { Text(manager.result) }
-        .alert("更新微信分身？", isPresented: Binding(get: { manager.appUpdate != nil }, set: { if !$0 { manager.appUpdate = nil } }),
-               presenting: manager.appUpdate) { update in
-            Button("立即更新") { manager.installAppUpdate(update) }
-            Button("稍后", role: .cancel) { update.remindLater() }
-        } message: { update in
-            Text("当前版本为 \(AppUpdate.current)。将从 GitHub 下载并安装 \(update.version)，完成后自动重新打开「微信分身」。")
+        .sheet(item: $manager.appUpdate) { update in
+            UpdatePrompt(update: update) { manager.installAppUpdate(update) }
         }
         .alert("微信分身已是最新版本", isPresented: $manager.showCurrentVersion) {
             Button("好") {}
@@ -79,6 +75,66 @@ struct Dashboard: View {
             }
             return "将保存「\(clone.display)」的设置。" + restart
         }
+    }
+}
+
+private struct UpdatePrompt: View {
+    let update: AppUpdate
+    let install: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("微信分身 \(update.version) 已发布").font(.title2.bold())
+                    Text("当前版本为 \(AppUpdate.current)，安装后将自动重新打开应用。")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            ViewThatFits(in: .vertical) {
+                notes.fixedSize(horizontal: false, vertical: true)
+                ScrollView { notes.padding(.trailing, 12) }
+            }.frame(maxHeight: 240)
+            Divider()
+            HStack {
+                Link("查看发布页", destination: update.releaseURL)
+                Spacer()
+                Button("稍后") {
+                    update.remindLater()
+                    dismiss()
+                }.keyboardShortcut(.cancelAction)
+                Button("立即更新") {
+                    dismiss()
+                    install()
+                }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24).frame(width: 460).tint(.leaf)
+        .interactiveDismissDisabled()
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if update.notes.isEmpty {
+                Text("此版本未提供更新说明。").foregroundStyle(.secondary)
+            }
+            ForEach(update.notes.indices, id: \.self) { index in
+                let line = update.notes[index]
+                if line.hasPrefix("### ") {
+                    Text(line.dropFirst(4)).font(.headline).padding(.top, index == 0 ? 0 : 6)
+                } else if line.hasPrefix("- ") {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text("•").foregroundStyle(Color.leaf)
+                        Text(line.dropFirst(2))
+                    }
+                } else {
+                    Text(verbatim: line)
+                }
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
     }
 }
 
