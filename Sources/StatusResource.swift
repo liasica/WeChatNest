@@ -1,7 +1,11 @@
 import Foundation
 import ImageIO
 
-private let statusName = "Status_Bar_Icon@2x.png"
+private let legacyStatusName = "Status_Bar_Icon@2x.png"
+private let statusPaths = [
+    ["gui", "icon", "tray_icon", "wechat_tray_icon_mac.png"],
+    ["gui", "icon", legacyStatusName]
+]
 private let pngHeader = Data([137, 80, 78, 71, 13, 10, 26, 10])
 
 extension Data {
@@ -62,15 +66,15 @@ extension Data {
         return span
     }
 
-    fileprivate func rccSlot() throws -> Range<Int> {
+    fileprivate func rccSlot(at path: [String]) throws -> Range<Int>? {
         let version = try number(4)
         let tree = try number(8), data = try number(12), names = try number(16)
         let stride = version == 1 ? 14 : 22
-        guard starts(with: "qres".utf8), (1...3).contains(version),
+        guard (1...3).contains(version),
               data >= (version == 3 ? 24 : 20), data < names, names < tree, tree < count,
               (count - tree) % stride == 0 else { throw Problem("无法识别微信的 RCC 资源表") }
         var node = tree
-        for part in ["gui", "icon", statusName] {
+        for part in path {
             let first = try number(node + 10), end = try first + number(node + 6)
             guard try number(node + 4, 2) == 2, end <= (count - tree) / stride else {
                 throw Problem("微信图标的目录索引无效")
@@ -81,6 +85,7 @@ extension Data {
                 let offset = try names + number(child)
                 if try qtName(offset, limit: tree).0 == part { matches.append(child) }
             }
+            if matches.isEmpty { return nil }
             guard matches.count == 1 else { throw Problem("无法唯一定位微信资源 \(part)") }
             node = matches[0]
         }
@@ -107,7 +112,7 @@ extension Data {
     // 部分版本按架构把名称表、文件节点和 PNG 嵌入动态库
     fileprivate func embeddedSlots() throws -> [Range<Int>] {
         let gui = Data([0, 3, 0, 0, 0x6e, 0xb9]) + Data("gui".utf16.flatMap { [0, UInt8($0)] })
-        let filename = statusName.data(using: .utf16BigEndian)!
+        let filename = legacyStatusName.data(using: .utf16BigEndian)!
         return try slices().map { slice in
             var matches = Set<Range<Int>>()
             var from = slice.lowerBound
@@ -122,7 +127,7 @@ extension Data {
                     var cursor = root
                     var found = false
                     while let (name, end) = try? qtName(cursor, limit: slice.upperBound) {
-                        if cursor == header, name == statusName { found = true }
+                        if cursor == header, name == legacyStatusName { found = true }
                         cursor = end
                     }
                     guard found else { continue }
@@ -152,11 +157,15 @@ struct StatusResource {
     init(_ app: URL) throws {
         let rcc = "Contents/Resources/wechat.rcc"
         if let data = try? Data(contentsOf: app.appendingPathComponent(rcc), options: .mappedIfSafe),
-           data.range(of: statusName.data(using: .utf16BigEndian)!) != nil {
-            relativePath = rcc
-            original = data
-            ranges = [try data.rccSlot()]
-            return
+           data.starts(with: "qres".utf8) {
+            let slots = try statusPaths.compactMap { try data.rccSlot(at: $0) }
+            if !slots.isEmpty {
+                guard slots.count == 1 else { throw Problem("无法唯一定位微信资源表中的菜单栏图标") }
+                relativePath = rcc
+                original = data
+                ranges = slots
+                return
+            }
         }
         for path in ["Contents/Resources/wechat.dylib", "Contents/Frameworks/wechat.dylib"] {
             let url = app.appendingPathComponent(path)
